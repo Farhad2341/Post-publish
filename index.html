@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gemini + FB Page Agent (Fixed)</title>
+  <title>Gemini + FB Page Agent</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f1115; color: #e6e8ee; padding: 20px; }
@@ -11,7 +11,7 @@
     .card { background: #171a21; border: 1px solid #282d3a; border-radius: 12px; padding: 16px; }
     h1 { margin: 0 0 6px; font-size: 20px; }
     .warn { color: #fbbf24; font-size: 13px; margin: 0; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
     label { display: block; font-size: 12px; color: #9aa3b2; margin-bottom: 4px; }
     input, textarea, button {
       width: 100%; border-radius: 8px; border: 1px solid #2f3646;
@@ -34,12 +34,16 @@
 <body>
   <div class="wrap">
     <div class="card">
-      <h1>Gemini + Facebook Page Chat Agent (Fixed)</h1>
+      <h1>Gemini + Facebook Page Chat Agent</h1>
       <p class="warn">টেস্ট সতর্কতা: ব্রাউজারে Key/Token দিলে টেস্ট পেজ বা টেম্পোরারি টোকেন ব্যবহার করুন।</p>
       <div class="grid" style="margin-top:12px;">
         <div>
           <label>Gemini API Key</label>
           <input id="geminiKey" type="password" placeholder="AIza..." />
+        </div>
+        <div>
+          <label>Gemini Model</label>
+          <input id="modelName" type="text" value="gemini-3.5-flash-lite" />
         </div>
         <div>
           <label>FB Page ID</label>
@@ -55,7 +59,7 @@
     <div class="card">
       <div id="chat" class="chat"></div>
       <label style="margin-top:12px;">চ্যাট বক্স (Enter দিয়েও পাঠাতে পারেন, Shift+Enter এ নতুন লাইন)</label>
-      <textarea id="prompt" placeholder="যেমন: আজকের আবহাওয়া নিয়ে ছোট একটা কথা বলো / পেজে একটা পোস্ট দাও: হ্যালো"></textarea>
+      <textarea id="prompt" placeholder="যেমন: হ্যালো, কেমন আছো? / পেজে একটা পোস্ট দাও: হ্যালো"></textarea>
       <div class="row">
         <button id="sendBtn" type="button">পাঠান</button>
         <button id="clearBtn" class="secondary" type="button">চ্যাট ক্লিয়ার</button>
@@ -70,7 +74,6 @@
 
   <script>
     const GRAPH_VERSION = "v21.0";
-    const MODEL = "gemini-2.5-flash";
     const history = [];
 
     const $ = (id) => document.getElementById(id);
@@ -102,7 +105,7 @@
         },
         {
           name: "publish_photo_url_post",
-          description: "ব্যবহারকারী স্পষ্টভাবে পাবলিক ইমেজ URL দিয়ে Facebook পেজে ছবি পোস্ট বা সিডিউল করতে বললে কল করো।",
+          description: "ব্যবহারকারী স্পষ্টভাবে পাবলিক ইমেজ URL দিয়ে পেজে ছবি পোস্ট বা সিডিউল করতে বললে কল করো।",
           parameters: {
             type: "OBJECT",
             properties: {
@@ -184,9 +187,10 @@
 
     async function callGemini(contents) {
       const key = $("geminiKey").value.trim();
+      const rawModel = ($("modelName").value.trim() || "gemini-3.5-flash-lite").replace(/^models\//, "");
       const nowDhaka = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Dhaka" });
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(key)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(rawModel)}:generateContent?key=${encodeURIComponent(key)}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
