@@ -7,6 +7,14 @@
   <style>
     * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #e5ddd5; }
+    .top-bar {
+      background: #fff; padding: 8px 12px; display: flex; gap: 8px; flex-wrap: wrap;
+      border-bottom: 1px solid #d4d4d4;
+    }
+    .top-bar input {
+      flex: 1; min-width: 180px; padding: 7px 10px; border: 1px solid #ccc;
+      border-radius: 6px; font-size: 12px; outline: none;
+    }
     .chat-box { flex: 1; padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
     .msg { max-width: 78%; padding: 11px 14px; border-radius: 10px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
     .user { background: #dcf8c6; align-self: flex-end; }
@@ -22,6 +30,12 @@
   </style>
 </head>
 <body>
+  <div class="top-bar">
+    <input id="geminiKey" type="text" placeholder="Gemini API Key" oninput="saveCfg()" />
+    <input id="fbPageId" type="text" placeholder="Facebook Page ID" oninput="saveCfg()" />
+    <input id="fbToken" type="text" placeholder="Facebook Page Token" oninput="saveCfg()" />
+  </div>
+
   <div id="chatBox" class="chat-box"></div>
 
   <div class="bar">
@@ -38,12 +52,30 @@
   </div>
 
   <script>
-    const CFG = {
+    const DEFAULTS = {
       geminiKey: "AQ.Ab8RN6JL5FCwye6AIMufB4Cj3NtFN8MXoeoZj6lhED3akpGiOQ",
       fbPageId: "61592344844639",
       fbToken: "EAARQGiDf5HYBTRkYsiNHUOW7k8e8aR3oWMoQJCcULNUHa7hnpdIzv0XlEfJeYCPKHE4pFJ1sYsEODBSPm7VkllVlOLQZAx5Na9hqGXcUZCRqS8uivrDLiVXHUDgohxQld6djCnQpCl4X0v06iYOUnZAggfZCQkENNDggjhlPaj8cRYZCrD75LZCFbjqkJYRgaZAbwZDZD",
       graphVersion: "v21.0"
     };
+
+    const gEl = document.getElementById("geminiKey");
+    const pEl = document.getElementById("fbPageId");
+    const tEl = document.getElementById("fbToken");
+
+    function loadCfg() {
+      gEl.value = localStorage.getItem("cfg_geminiKey") || DEFAULTS.geminiKey;
+      pEl.value = localStorage.getItem("cfg_fbPageId") || DEFAULTS.fbPageId;
+      tEl.value = localStorage.getItem("cfg_fbToken") || DEFAULTS.fbToken;
+    }
+
+    function saveCfg() {
+      localStorage.setItem("cfg_geminiKey", gEl.value.trim());
+      localStorage.setItem("cfg_fbPageId", pEl.value.trim());
+      localStorage.setItem("cfg_fbToken", tEl.value.trim());
+    }
+
+    loadCfg();
 
     const history = [];
     let attachedFile = null;
@@ -118,9 +150,9 @@
     }];
 
     async function runFbTool(name, args) {
-      const v = CFG.graphVersion;
-      const pid = CFG.fbPageId;
-      const tok = CFG.fbToken;
+      const v = DEFAULTS.graphVersion;
+      const pid = pEl.value.trim();
+      const tok = tEl.value.trim();
 
       if (name === "get_page_info") {
         const schedRes = await fetch(`https://graph.facebook.com/${v}/${pid}/scheduled_posts?fields=id,message,scheduled_publish_time&access_token=${encodeURIComponent(tok)}`);
@@ -196,10 +228,11 @@
     }
 
     async function callGemini() {
+      const apiKey = gEl.value.trim();
       const nowDhaka = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Dhaka" });
       const nowUnix = Math.floor(Date.now() / 1000);
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(CFG.geminiKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
