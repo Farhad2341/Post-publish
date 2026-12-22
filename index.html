@@ -3,372 +3,264 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gemini + Facebook Test Agent</title>
+  <title>Gemini Chat</title>
   <style>
     * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, sans-serif; }
-    body { margin: 0; display: flex; height: 100vh; background: #f0f2f5; }
-    .sidebar {
-      width: 330px; background: #fff; padding: 20px; border-right: 1px solid #ddd;
-      display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
-    }
-    .sidebar h2 { margin: 0; font-size: 18px; color: #1877f2; }
-    .form-group { display: flex; flex-direction: column; gap: 4px; }
-    .form-group label { font-size: 12px; font-weight: 600; color: #333; }
-    .form-group input { padding: 9px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; }
-    .note {
-      font-size: 12px; color: #555; background: #f8f9fa;
-      padding: 10px; border-radius: 6px; border-left: 3px solid #1877f2; line-height: 1.5;
-    }
-    .chat-wrap { flex: 1; display: flex; flex-direction: column; background: #e5ddd5; }
-    .chat-header { background: #1877f2; color: #fff; padding: 14px 20px; font-weight: 600; }
-    .chat-box {
-      flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
-    }
-    .msg {
-      max-width: 78%; padding: 12px 15px; border-radius: 10px;
-      font-size: 14px; line-height: 1.55; white-space: pre-wrap; word-wrap: break-word;
-    }
+    body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #e5ddd5; }
+    .chat-box { flex: 1; padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 78%; padding: 11px 14px; border-radius: 10px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
     .user { background: #dcf8c6; align-self: flex-end; }
-    .ai { background: #fff; align-self: flex-start; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
-    .tool { background: #eef3ff; color: #1b3b8b; align-self: center; font-size: 12px; }
-    .draft-bar {
-      background: #fff; border-top: 1px solid #d5d9de; padding: 12px 16px;
-      display: flex; flex-direction: column; gap: 10px;
-    }
-    .draft-top { display: flex; gap: 12px; align-items: flex-start; }
-    .draft-top textarea {
-      flex: 1; min-height: 60px; padding: 10px 12px; border: 1px solid #ccc;
-      border-radius: 8px; font-size: 13px; resize: vertical; outline: none;
-    }
-    .draft-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .file-btn {
-      background: #eef2f6; color: #111; border: 1px solid #cfd6dd; padding: 7px 12px;
-      border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
-    }
-    .clear-btn {
-      background: transparent; color: #b42318; border: 1px solid #fecdca; padding: 6px 10px;
-      border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
-    }
-    .preview-thumb {
-      width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd; display: none;
-    }
-    .draft-status { font-size: 12px; color: #0f5132; background: #d1e7dd; padding: 5px 10px; border-radius: 999px; }
-    .input-row {
-      display: flex; gap: 10px; padding: 12px 16px; background: #f0f0f0; border-top: 1px solid #ddd;
-    }
-    .input-row input {
-      flex: 1; padding: 12px 16px; border: 1px solid #ccc; border-radius: 24px; outline: none; font-size: 14px;
-    }
-    .input-row button {
-      background: #1877f2; color: #fff; border: none; padding: 0 22px;
-      border-radius: 24px; font-weight: 600; cursor: pointer;
-    }
+    .ai { background: #fff; align-self: flex-start; }
+    .msg img { max-width: 240px; border-radius: 8px; margin-top: 8px; display: block; }
+    .bar { background: #f0f0f0; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #d4d4d4; }
+    .preview { display: none; align-items: center; gap: 8px; font-size: 12px; }
+    .preview img { height: 48px; border-radius: 6px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row input[type="text"] { flex: 1; padding: 11px 15px; border: 1px solid #ccc; border-radius: 22px; outline: none; font-size: 14px; }
+    .btn { background: #1877f2; color: #fff; border: none; padding: 10px 16px; border-radius: 22px; cursor: pointer; font-weight: 600; }
+    .file-btn { background: #555; color: #fff; padding: 10px 14px; border-radius: 22px; cursor: pointer; font-size: 13px; }
   </style>
 </head>
 <body>
-  <aside class="sidebar">
-    <h2>টেস্ট ও API সেটিংস</h2>
-    <div class="form-group">
-      <label for="geminiKey">Gemini API Key</label>
-      <input id="geminiKey" type="password" placeholder="AIzaSy..." />
-    </div>
-    <div class="form-group">
-      <label for="fbPageId">Facebook Page ID (টেস্ট মোডে)</label>
-      <input id="fbPageId" type="text" placeholder="123456789012345" />
-    </div>
-    <div class="form-group">
-      <label for="fbToken">Facebook Page Access Token (টেস্ট মোডে)</label>
-      <input id="fbToken" type="password" placeholder="EAA..." />
-    </div>
-    <div class="form-group">
-      <label for="proxyUrl">Netlify Function URL (পরে হোস্ট করলে)</label>
-      <input id="proxyUrl" type="text" placeholder="https://your-site.netlify.app/.netlify/functions/fb" />
-    </div>
-    <div class="form-group">
-      <label for="appPin">PIN (ঐচ্ছিক, Proxy মোডে)</label>
-      <input id="appPin" type="password" placeholder="1234" />
-    </div>
-    <div class="note">
-      <strong>টেস্ট চেকলিস্ট:</strong><br />
-      1. "কয়টা পোস্ট পাবলিশ আছে?"<br />
-      2. "কয়টা পোস্ট শিডিউল আছে?"<br />
-      3. ড্রাফটে টেক্সট/ছবি দিয়ে: "আগামীকাল রাত ১১টায় সিডিউল কর"<br />
-      4. আবার শিডিউল চেক করে ID ও সময় মিলিয়ে নিন।
-    </div>
-  </aside>
+  <div id="chatBox" class="chat-box"></div>
 
-  <main class="chat-wrap">
-    <div class="chat-header">Gemini + Facebook Test Agent</div>
-    <div id="chatBox" class="chat-box">
-      <div class="msg ai">টেস্ট মোড রেডি। Proxy URL খালি রাখলে সরাসরি ব্রাউজার থেকে কল হবে; দিলে Netlify ফাংশনে যাবে।</div>
+  <div class="bar">
+    <div id="preview" class="preview">
+      <img id="previewImg" alt="" />
+      <button type="button" class="btn" onclick="clearImage()">✕</button>
     </div>
-
-    <section class="draft-bar">
-      <div class="draft-top">
-        <textarea id="draftText" placeholder="পোস্টের ক্যাপশন/লেখা এখানে দিন..." oninput="updateDraftStatus()"></textarea>
-        <img id="draftPreview" class="preview-thumb" alt="Draft preview" />
-      </div>
-      <div class="draft-meta">
-        <label class="file-btn" for="draftImage">ছবি আপলোড</label>
-        <input id="draftImage" type="file" accept="image/*" style="display:none" onchange="onDraftImageChange(event)" />
-        <button class="clear-btn" type="button" onclick="clearDraft()">ড্রাফট ক্লিয়ার</button>
-        <span id="draftStatus" class="draft-status">ড্রাফট খালি</span>
-      </div>
-    </section>
-
-    <div class="input-row">
-      <input id="promptInput" type="text" placeholder="কমান্ড লিখুন..." onkeydown="if(event.key==='Enter') runAgent()" />
-      <button onclick="runAgent()">পাঠান</button>
+    <div class="row">
+      <label class="file-btn" for="imgInput">ছবি</label>
+      <input id="imgInput" type="file" accept="image/*" style="display:none" onchange="onImageChange(event)" />
+      <input id="textInput" type="text" placeholder="জিমিনিকে বলুন..." onkeydown="if(event.key==='Enter') send()" />
+      <button class="btn" onclick="send()">পাঠান</button>
     </div>
-  </main>
+  </div>
 
   <script>
-    const conversation = [];
-    let draftFile = null;
+    const CFG = {
+      geminiKey: "AQ.Ab8RN6L5tEmrr33v9gRVmG7hfBUzQ52-iGjw2yxLDQ16K5216Q",
+      fbPageId: "61592344844639",
+      fbToken: "EAARQGiDf5HYBTRkYsiNHUOW7k8e8aR3oWMoQJCcULNUHa7hnpdIzv0XlEfJeYCPKHE4pFJ1sYsEODBSPm7VkllVlOLQZAx5Na9hqGXcUZCRqS8uivrDLiVXHUDgohxQld6djCnQpCl4X0v06iYOUnZAggfZCQkENNDggjhlPaj8cRYZCrD75LZCFbjqkJYRgaZAbwZDZD",
+      graphVersion: "v21.0"
+    };
 
-    function onDraftImageChange(event) {
-      draftFile = event.target.files?.[0] || null;
-      const img = document.getElementById("draftPreview");
-      if (draftFile) {
-        img.src = URL.createObjectURL(draftFile);
-        img.style.display = "block";
-      } else {
-        img.removeAttribute("src");
-        img.style.display = "none";
-      }
-      updateDraftStatus();
+    const history = [];
+    let attachedFile = null;
+    let attachedBase64 = null;
+    let lastFile = null;
+
+    function onImageChange(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      attachedFile = file;
+      lastFile = file;
+      const reader = new FileReader();
+      reader.onload = () => {
+        attachedBase64 = reader.result;
+        document.getElementById("previewImg").src = attachedBase64;
+        document.getElementById("preview").style.display = "flex";
+      };
+      reader.readAsDataURL(file);
     }
 
-    function clearDraft() {
-      draftFile = null;
-      document.getElementById("draftImage").value = "";
-      document.getElementById("draftText").value = "";
-      const img = document.getElementById("draftPreview");
-      img.removeAttribute("src");
-      img.style.display = "none";
-      updateDraftStatus();
+    function clearImage() {
+      attachedFile = null;
+      attachedBase64 = null;
+      document.getElementById("imgInput").value = "";
+      document.getElementById("preview").style.display = "none";
     }
 
-    function updateDraftStatus() {
-      const text = document.getElementById("draftText").value.trim();
-      const status = document.getElementById("draftStatus");
-      if (!text && !draftFile) {
-        status.textContent = "ড্রাফট খালি";
-        return;
-      }
-      const parts = [];
-      if (text) parts.push("টেক্সট রেডি");
-      if (draftFile) parts.push(`ছবি: ${draftFile.name}`);
-      status.textContent = parts.join(" + ");
-    }
-
-    const toolsDeclaration = [{
-      function_declarations: [
-        { name: "get_draft_status", description: "Check draft caption and image status.", parameters: { type: "OBJECT", properties: {} } },
-        { name: "publish_draft_post", description: "Publish current draft immediately to Facebook.", parameters: { type: "OBJECT", properties: {} } },
-        {
-          name: "schedule_draft_post",
-          description: "Schedule current draft on Facebook at future Unix timestamp (seconds).",
-          parameters: {
-            type: "OBJECT",
-            properties: { scheduled_unix_time: { type: "INTEGER" } },
-            required: ["scheduled_unix_time"]
-          }
-        },
-        { name: "get_scheduled_posts", description: "Fetch scheduled posts with count and times.", parameters: { type: "OBJECT", properties: {} } },
-        {
-          name: "count_published_posts",
-          description: "Count published posts via pagination.",
-          parameters: { type: "OBJECT", properties: { max_pages: { type: "INTEGER" } } }
-        }
-      ]
-    }];
-
-    function addMsg(text, cls) {
+    function addMsg(text, cls, imgUrl = null) {
       const box = document.getElementById("chatBox");
       const div = document.createElement("div");
       div.className = `msg ${cls}`;
-      div.textContent = text;
+      if (text) div.appendChild(document.createTextNode(text));
+      if (imgUrl) {
+        const img = document.createElement("img");
+        img.src = imgUrl;
+        div.appendChild(img);
+      }
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
       return div;
     }
 
-    function formatDhakaTime(unixSec) {
-      return new Date(unixSec * 1000).toLocaleString("bn-BD", {
-        timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short"
-      });
-    }
+    const tools = [{
+      function_declarations: [
+        {
+          name: "get_page_info",
+          description: "Get Facebook page info, published posts count, and scheduled posts list with times.",
+          parameters: { type: "OBJECT", properties: {} }
+        },
+        {
+          name: "publish_post",
+          description: "Publish a post immediately to the Facebook page (uses attached image if available).",
+          parameters: {
+            type: "OBJECT",
+            properties: { message: { type: "STRING" } },
+            required: ["message"]
+          }
+        },
+        {
+          name: "schedule_post",
+          description: "Schedule a post on the Facebook page at future Unix timestamp in seconds (uses attached image if available).",
+          parameters: {
+            type: "OBJECT",
+            properties: {
+              message: { type: "STRING" },
+              scheduled_unix_time: { type: "INTEGER" }
+            },
+            required: ["message", "scheduled_unix_time"]
+          }
+        }
+      ]
+    }];
 
-    async function callViaProxy(proxyUrl, payload) {
-      const pin = document.getElementById("appPin").value.trim();
-      const res = await fetch(proxyUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, pin })
-      });
-      return await res.json();
-    }
+    async function runFbTool(name, args) {
+      const v = CFG.graphVersion;
+      const pid = CFG.fbPageId;
+      const tok = CFG.fbToken;
 
-    async function sendDraftToFacebook(scheduleUnixTime) {
-      const message = document.getElementById("draftText").value.trim();
-      if (!message && !draftFile) return { error: "Draft is empty." };
+      if (name === "get_page_info") {
+        const schedRes = await fetch(`https://graph.facebook.com/${v}/${pid}/scheduled_posts?fields=id,message,scheduled_publish_time&access_token=${encodeURIComponent(tok)}`);
+        const sched = await schedRes.json();
 
-      if (scheduleUnixTime) {
+        let pubCount = 0;
+        let url = `https://graph.facebook.com/${v}/${pid}/posts?limit=100&fields=id&access_token=${encodeURIComponent(tok)}`;
+        let pages = 0;
+        while (url && pages < 10) {
+          const r = await fetch(url);
+          const d = await r.json();
+          if (d.error) break;
+          pubCount += (d.data || []).length;
+          url = d.paging?.next || null;
+          pages++;
+        }
+
+        const scheduled = (sched.data || []).map(p => ({
+          id: p.id,
+          message: p.message || "",
+          scheduled_unix_time: p.scheduled_publish_time,
+          dhaka_time: p.scheduled_publish_time
+            ? new Date(p.scheduled_publish_time * 1000).toLocaleString("bn-BD", { timeZone: "Asia/Dhaka" })
+            : null
+        }));
+
+        return {
+          published_count: pubCount,
+          scheduled_count: scheduled.length,
+          scheduled_posts: scheduled,
+          error: sched.error?.message || null
+        };
+      }
+
+      const isSchedule = name === "schedule_post";
+      const unixTime = args?.scheduled_unix_time;
+      if (isSchedule) {
         const now = Math.floor(Date.now() / 1000);
-        if (Number(scheduleUnixTime) < now + 600) {
+        if (!unixTime || Number(unixTime) < now + 600) {
           return { error: "scheduled_unix_time must be at least 10 minutes in the future." };
         }
       }
 
-      const proxyUrl = document.getElementById("proxyUrl").value.trim();
-      let data;
+      const message = args?.message || "";
+      const imgFile = attachedFile || lastFile;
 
-      if (proxyUrl) {
-        if (draftFile) {
-          return { error: "Proxy text/schedule test ready; image upload via proxy needs multipart/storage." };
+      let res;
+      if (imgFile) {
+        const fd = new FormData();
+        fd.append("source", imgFile);
+        if (message) fd.append("caption", message);
+        fd.append("access_token", tok);
+        if (isSchedule) {
+          fd.append("published", "false");
+          fd.append("scheduled_publish_time", String(unixTime));
         }
-        data = await callViaProxy(proxyUrl, {
-          action: scheduleUnixTime ? "schedule" : "publish",
-          message,
-          scheduled_unix_time: scheduleUnixTime || null
-        });
+        res = await fetch(`https://graph.facebook.com/${v}/${pid}/photos`, { method: "POST", body: fd });
       } else {
-        const pageId = document.getElementById("fbPageId").value.trim();
-        const token = document.getElementById("fbToken").value.trim();
-        if (!pageId || !token) return { error: "Missing Facebook Page ID or Access Token." };
-
-        const v = "v21.0";
-        let res;
-        if (draftFile) {
-          const formData = new FormData();
-          formData.append("source", draftFile);
-          if (message) formData.append("caption", message);
-          formData.append("access_token", token);
-          if (scheduleUnixTime) {
-            formData.append("published", "false");
-            formData.append("scheduled_publish_time", String(scheduleUnixTime));
-          }
-          res = await fetch(`https://graph.facebook.com/${v}/${pageId}/photos`, { method: "POST", body: formData });
-        } else {
-          const body = new URLSearchParams({ message, access_token: token });
-          if (scheduleUnixTime) {
-            body.append("published", "false");
-            body.append("scheduled_publish_time", String(scheduleUnixTime));
-          }
-          res = await fetch(`https://graph.facebook.com/${v}/${pageId}/feed`, { method: "POST", body });
+        const params = new URLSearchParams({ message, access_token: tok });
+        if (isSchedule) {
+          params.append("published", "false");
+          params.append("scheduled_publish_time", String(unixTime));
         }
-        data = await res.json();
+        res = await fetch(`https://graph.facebook.com/${v}/${pid}/feed`, { method: "POST", body: params });
       }
 
-      if (!data.error) clearDraft();
+      const data = await res.json();
+      if (!data.error) {
+        lastFile = null;
+        clearImage();
+      }
       return data;
     }
 
-    async function callFbTool(name, args) {
-      if (name === "get_draft_status") {
-        const text = document.getElementById("draftText").value.trim();
-        return { has_text: Boolean(text), text_preview: text.slice(0, 120), has_image: Boolean(draftFile) };
-      }
-      if (name === "publish_draft_post") return await sendDraftToFacebook(null);
-      if (name === "schedule_draft_post") return await sendDraftToFacebook(args?.scheduled_unix_time);
-
-      const proxyUrl = document.getElementById("proxyUrl").value.trim();
-      const pageId = document.getElementById("fbPageId").value.trim();
-      const token = document.getElementById("fbToken").value.trim();
-      const v = "v21.0";
-
-      if (name === "get_scheduled_posts") {
-        const data = proxyUrl
-          ? await callViaProxy(proxyUrl, { action: "get_scheduled" })
-          : await (await fetch(`https://graph.facebook.com/${v}/${pageId}/scheduled_posts?fields=id,message,scheduled_publish_time&access_token=${encodeURIComponent(token)}`)).json();
-        if (data.error) return { error: data.error.message || data.error };
-        const posts = (data.data || []).map(p => ({
-          id: p.id,
-          message: p.message || "",
-          scheduled_publish_time: p.scheduled_publish_time,
-          dhaka_time: p.scheduled_publish_time ? formatDhakaTime(p.scheduled_publish_time) : null
-        }));
-        return { count: posts.length, posts };
-      }
-
-      if (name === "count_published_posts") {
-        if (proxyUrl) return await callViaProxy(proxyUrl, { action: "count_published" });
-        if (!pageId || !token) return { error: "Missing Facebook Page ID or Access Token." };
-        const maxPages = Math.min(Math.max(Number(args?.max_pages) || 10, 1), 25);
-        let url = `https://graph.facebook.com/${v}/${pageId}/posts?limit=100&fields=id&access_token=${encodeURIComponent(token)}`;
-        let total = 0, pagesFetched = 0;
-        while (url && pagesFetched < maxPages) {
-          const data = await (await fetch(url)).json();
-          if (data.error) return { error: data.error.message };
-          total += Array.isArray(data.data) ? data.data.length : 0;
-          pagesFetched += 1;
-          url = data.paging?.next || null;
-        }
-        return { published_count: total, pages_fetched: pagesFetched, partial_estimate: Boolean(url) };
-      }
-
-      return { error: "Unknown tool." };
-    }
-
-    async function callGemini(apiKey) {
-      const nowIso = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Dhaka" });
+    async function callGemini() {
+      const nowDhaka = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Dhaka" });
       const nowUnix = Math.floor(Date.now() / 1000);
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(CFG.geminiKey)}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             system_instruction: {
-              parts: [{ text: `Current Asia/Dhaka time: ${nowIso} (unix: ${nowUnix}). Convert schedule times to Asia/Dhaka Unix seconds. Use tools for counts, schedules, and draft publish/schedule. Reply in Bengali.` }]
+              parts: [{ text: `Asia/Dhaka now: ${nowDhaka} (unix: ${nowUnix}). Always use tools for Facebook page data, publishing, and scheduling. Reply in Bengali.` }]
             },
-            contents: conversation,
-            tools: toolsDeclaration
+            contents: history,
+            tools
           })
         }
       );
       return await res.json();
     }
 
-    async function runAgent() {
-      const apiKey = document.getElementById("geminiKey").value.trim();
-      const inputEl = document.getElementById("promptInput");
-      const text = inputEl.value.trim();
-      if (!apiKey) return alert("Gemini API Key দিন।");
-      if (!text) return;
+    async function send() {
+      const input = document.getElementById("textInput");
+      const text = input.value.trim();
+      if (!text && !attachedBase64) return;
 
-      inputEl.value = "";
-      addMsg(text, "user");
-      conversation.push({ role: "user", parts: [{ text }] });
-      const statusEl = addMsg("API কল হচ্ছে...", "tool");
+      const userParts = [];
+      if (text) userParts.push({ text });
+      if (attachedBase64) {
+        const mimeType = attachedBase64.split(";")[0].split(":")[1];
+        const data = attachedBase64.split(",")[1];
+        userParts.push({ inline_data: { mime_type: mimeType, data } });
+      }
+
+      addMsg(text, "user", attachedBase64);
+      input.value = "";
+      const imgSnapshot = attachedFile;
+      attachedFile = null;
+      attachedBase64 = null;
+      document.getElementById("imgInput").value = "";
+      document.getElementById("preview").style.display = "none";
+      if (imgSnapshot) lastFile = imgSnapshot;
+
+      history.push({ role: "user", parts: userParts });
+      const loading = addMsg("...", "ai");
 
       try {
-        for (let step = 0; step < 5; step++) {
-          const data = await callGemini(apiKey);
+        for (let i = 0; i < 5; i++) {
+          const data = await callGemini();
           if (data.error) {
-            statusEl.remove();
-            addMsg("Gemini Error: " + data.error.message, "ai");
+            loading.textContent = "Error: " + data.error.message;
             return;
           }
           const parts = data.candidates?.[0]?.content?.parts || [];
-          conversation.push({ role: "model", parts });
+          history.push({ role: "model", parts });
 
-          const fnCallPart = parts.find(p => p.functionCall);
-          if (!fnCallPart) {
-            statusEl.remove();
-            addMsg(parts.map(p => p.text || "").join("").trim() || "সম্পন্ন হয়েছে।", "ai");
+          const fn = parts.find(p => p.functionCall)?.functionCall;
+          if (!fn) {
+            loading.textContent = parts.map(p => p.text || "").join("").trim() || "ওকে";
             return;
           }
 
-          const { name, args } = fnCallPart.functionCall;
-          statusEl.textContent = `টুল চলছে: ${name}...`;
-          const toolResult = await callFbTool(name, args || {});
-          conversation.push({ role: "user", parts: [{ functionResponse: { name, response: toolResult } }] });
+          const result = await runFbTool(fn.name, fn.args || {});
+          history.push({ role: "user", parts: [{ functionResponse: { name: fn.name, response: result } }] });
         }
       } catch (err) {
-        statusEl.remove();
-        addMsg("ত্রুটি: " + err.message, "ai");
+        loading.textContent = "Error: " + err.message;
       }
     }
   </script>
