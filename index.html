@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gemini + FB Page Agent (Test)</title>
+  <title>Gemini + FB Page Chat Agent</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f1115; color: #e6e8ee; padding: 20px; }
-    .wrap { max-width: 820px; margin: 0 auto; display: grid; gap: 16px; }
+    .wrap { max-width: 840px; margin: 0 auto; display: grid; gap: 16px; }
     .card { background: #171a21; border: 1px solid #282d3a; border-radius: 12px; padding: 16px; }
     h1 { margin: 0 0 6px; font-size: 20px; }
     .warn { color: #fbbf24; font-size: 13px; margin: 0; }
@@ -17,21 +17,24 @@
       width: 100%; border-radius: 8px; border: 1px solid #2f3646;
       background: #0f1115; color: #e6e8ee; padding: 10px; font-size: 14px;
     }
-    textarea { min-height: 90px; resize: vertical; }
-    button { background: #2563eb; border: none; font-weight: 600; cursor: pointer; margin-top: 10px; }
+    textarea { min-height: 84px; resize: vertical; }
+    .row { display: flex; gap: 10px; margin-top: 10px; }
+    button { background: #2563eb; border: none; font-weight: 600; cursor: pointer; }
     button:hover { background: #1d4ed8; }
-    .chat { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; }
+    button.secondary { background: #262c3a; width: auto; padding: 10px 14px; }
+    .chat { display: flex; flex-direction: column; gap: 10px; max-height: 440px; overflow-y: auto; }
     .msg { padding: 10px 12px; border-radius: 10px; white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
     .user { background: #1e3a5f; align-self: flex-end; max-width: 85%; }
     .bot { background: #222733; align-self: flex-start; max-width: 90%; }
+    .tool { background: #1a2420; border: 1px solid #2c4a3e; color: #86efac; align-self: flex-start; max-width: 92%; font-size: 12px; }
     .log { font-family: ui-monospace, monospace; font-size: 12px; color: #93c5fd; background: #0b0d12; padding: 10px; border-radius: 8px; white-space: pre-wrap; max-height: 200px; overflow-y: auto; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="card">
-      <h1>Gemini + Facebook Page Test UI</h1>
-      <p class="warn">টেস্ট সতর্কতা: GitHub Pages-এ টোকেন/কী ব্রাউজারে থাকে। আসল পেজের বদলে টেস্ট টোকেন ব্যবহার করুন।</p>
+      <h1>Gemini + Facebook Page Chat Agent</h1>
+      <p class="warn">টেস্ট সতর্কতা: ব্রাউজারে Key/Token দিলে টেস্ট পেজ বা টেম্পোরারি টোকেন ব্যবহার করুন।</p>
       <div class="grid" style="margin-top:12px;">
         <div>
           <label>Gemini API Key</label>
@@ -50,9 +53,12 @@
 
     <div class="card">
       <div id="chat" class="chat"></div>
-      <label style="margin-top:12px;">Gemini-কে যা করতে বলবেন</label>
-      <textarea id="prompt" placeholder="যেমন: আজকের অফার নিয়ে পেজে একটা ছোট পোস্ট দাও / আগামীকাল রাত ১০টায় https://... ছবিটা দিয়ে সিডিউল করো"></textarea>
-      <button id="sendBtn" type="button">পাঠান</button>
+      <label style="margin-top:12px;">স্বাভাবিকভাবে কথা বলুন বা পেজের কাজ দিন</label>
+      <textarea id="prompt" placeholder="যেমন: আগে একটা মোটিভেশনাল ক্যাপশন লিখে দাও -> ঠিক আছে, এখন এটা পেজে পোস্ট করো"></textarea>
+      <div class="row">
+        <button id="sendBtn" type="button">পাঠান</button>
+        <button id="clearBtn" class="secondary" type="button">চ্যাট ক্লিয়ার</button>
+      </div>
     </div>
 
     <div class="card">
@@ -67,7 +73,10 @@
     const history = [];
 
     const $ = (id) => document.getElementById(id);
-    const log = (msg) => { $("log").textContent += "\n" + msg; $("log").scrollTop = $("log").scrollHeight; };
+    const log = (msg) => {
+      $("log").textContent += "\n" + msg;
+      $("log").scrollTop = $("log").scrollHeight;
+    };
     const addMsg = (role, text) => {
       const div = document.createElement("div");
       div.className = `msg ${role}`;
@@ -80,7 +89,7 @@
       function_declarations: [
         {
           name: "publish_text_post",
-          description: "Facebook পেজে টেক্সট পোস্ট করে অথবা Unix timestamp-এ সিডিউল করে।",
+          description: "ব্যবহারকারী স্পষ্টভাবে পেজে টেক্সট পোস্ট বা সিডিউল করতে বললে তবেই কল করো।",
           parameters: {
             type: "OBJECT",
             properties: {
@@ -92,7 +101,7 @@
         },
         {
           name: "publish_photo_url_post",
-          description: "পাবলিক ইমেজ URL থেকে Facebook পেজে ছবি পোস্ট বা সিডিউল করে।",
+          description: "ব্যবহারকারী স্পষ্টভাবে পাবলিক ইমেজ URL দিয়ে পেজে ছবি পোস্ট বা সিডিউল করতে বললে তবেই কল করো।",
           parameters: {
             type: "OBJECT",
             properties: {
@@ -105,8 +114,17 @@
         },
         {
           name: "list_scheduled_posts",
-          description: "পেজের সিডিউল করা পোস্টের তালিকা দেখায়।",
+          description: "পেজের সিডিউল করা পোস্টের তালিকা দেখতে চাইলে কল করো।",
           parameters: { type: "OBJECT", properties: {} }
+        },
+        {
+          name: "delete_post",
+          description: "নির্দিষ্ট Post ID দিয়ে পোস্ট বা সিডিউলড পোস্ট ডিলিট করে।",
+          parameters: {
+            type: "OBJECT",
+            properties: { post_id: { type: "STRING" } },
+            required: ["post_id"]
+          }
         }
       ]
     }];
@@ -142,6 +160,12 @@
         return r.json();
       }
 
+      if (call.name === "delete_post") {
+        const url = `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(args.post_id)}?access_token=${encodeURIComponent(token)}`;
+        const r = await fetch(url, { method: "DELETE" });
+        return r.json();
+      }
+
       return { error: "Unknown tool" };
     }
 
@@ -155,21 +179,33 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             system_instruction: {
-              parts: [{ text: `তুমি Facebook Page অ্যাসিস্ট্যান্ট। বর্তমান Asia/Dhaka সময়: ${nowDhaka}। সিডিউল চাইলে বর্তমান সময়ের অন্তত ১০ মিনিট পরের Unix timestamp (seconds) হিসাব করে টুল কল করো।` }]
+              parts: [{
+                text:
+                  `তুমি স্বাভাবিক বন্ধুভাবাপন্ন Gemini অ্যাসিস্ট্যান্ট এবং Facebook Page ম্যানেজার। ` +
+                  `সাধারণ কথাবার্তা, আইডিয়া, ক্যাপশন বা পরামর্শ চাইলে কোনো টুল কল না করে স্বাভাবিক উত্তর দাও। ` +
+                  `ব্যবহারকারী স্পষ্টভাবে পেজে পোস্ট, ছবি আপলোড, সিডিউল, সিডিউল দেখা বা ডিলিট করতে বললে তবেই সংশ্লিষ্ট টুল কল করো। ` +
+                  `বর্তমান Asia/Dhaka সময়: ${nowDhaka}। সিডিউলের সময় বর্তমান সময়ের অন্তত ১০ মিনিট পরের Unix timestamp (seconds) হতে হবে।`
+              }]
             },
             contents,
             tools,
-            generationConfig: { temperature: 0.3 }
+            generationConfig: { temperature: 0.4 }
           })
         }
       );
       return res.json();
     }
 
+    $("clearBtn").addEventListener("click", () => {
+      history.length = 0;
+      $("chat").innerHTML = "";
+      log("চ্যাট হিস্ট্রি ক্লিয়ার করা হয়েছে।");
+    });
+
     $("sendBtn").addEventListener("click", async () => {
       const prompt = $("prompt").value.trim();
-      if (!prompt || !$("geminiKey").value.trim() || !$("fbToken").value.trim()) {
-        alert("Gemini Key, Page ID আর FB Token দিন।");
+      if (!prompt || !$("geminiKey").value.trim()) {
+        alert("অন্তত Gemini API Key আর মেসেজ দিন।");
         return;
       }
 
@@ -189,6 +225,7 @@
 
           const fnResponses = [];
           for (const fc of calls) {
+            addMsg("tool", `পেজ অ্যাকশন চলছে: ${fc.name}`);
             log(`Tool call: ${fc.name} ${JSON.stringify(fc.args || {})}`);
             const result = await runTool(fc);
             log(`Tool result: ${JSON.stringify(result)}`);
