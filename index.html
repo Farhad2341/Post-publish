@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gemini Chat</title>
+  <title>Chat + Facebook Agent</title>
   <style>
     * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #e5ddd5; }
@@ -31,7 +31,7 @@
 </head>
 <body>
   <div class="top-bar">
-    <input id="geminiKey" type="text" placeholder="Gemini API Key" oninput="saveCfg()" />
+    <input id="openaiKey" type="text" placeholder="OpenAI API Key" oninput="saveCfg()" />
     <input id="fbPageId" type="text" placeholder="Facebook Page ID" oninput="saveCfg()" />
     <input id="fbToken" type="text" placeholder="Facebook Page Token" oninput="saveCfg()" />
   </div>
@@ -46,38 +46,39 @@
     <div class="row">
       <label class="file-btn" for="imgInput">ছবি</label>
       <input id="imgInput" type="file" accept="image/*" style="display:none" onchange="onImageChange(event)" />
-      <input id="textInput" type="text" placeholder="জিমিনিকে বলুন..." onkeydown="if(event.key==='Enter') send()" />
+      <input id="textInput" type="text" placeholder="বলুন..." onkeydown="if(event.key==='Enter') send()" />
       <button class="btn" onclick="send()">পাঠান</button>
     </div>
   </div>
 
   <script>
     const DEFAULTS = {
-      geminiKey: "AQ.Ab8RN6JL5FCwye6AIMufB4Cj3NtFN8MXoeoZj6lhED3akpGiOQ",
+      openaiKey: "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",
       fbPageId: "61592344844639",
       fbToken: "EAARQGiDf5HYBTRkYsiNHUOW7k8e8aR3oWMoQJCcULNUHa7hnpdIzv0XlEfJeYCPKHE4pFJ1sYsEODBSPm7VkllVlOLQZAx5Na9hqGXcUZCRqS8uivrDLiVXHUDgohxQld6djCnQpCl4X0v06iYOUnZAggfZCQkENNDggjhlPaj8cRYZCrD75LZCFbjqkJYRgaZAbwZDZD",
-      graphVersion: "v21.0"
+      graphVersion: "v21.0",
+      model: "gpt-4o-mini"
     };
 
-    const gEl = document.getElementById("geminiKey");
+    const kEl = document.getElementById("openaiKey");
     const pEl = document.getElementById("fbPageId");
     const tEl = document.getElementById("fbToken");
 
     function loadCfg() {
-      gEl.value = localStorage.getItem("cfg_geminiKey") || DEFAULTS.geminiKey;
+      kEl.value = localStorage.getItem("cfg_openaiKey") || DEFAULTS.openaiKey;
       pEl.value = localStorage.getItem("cfg_fbPageId") || DEFAULTS.fbPageId;
       tEl.value = localStorage.getItem("cfg_fbToken") || DEFAULTS.fbToken;
     }
 
     function saveCfg() {
-      localStorage.setItem("cfg_geminiKey", gEl.value.trim());
+      localStorage.setItem("cfg_openaiKey", kEl.value.trim());
       localStorage.setItem("cfg_fbPageId", pEl.value.trim());
       localStorage.setItem("cfg_fbToken", tEl.value.trim());
     }
 
     loadCfg();
 
-    const history = [];
+    const messages = [];
     let attachedFile = null;
     let attachedBase64 = null;
     let lastFile = null;
@@ -118,36 +119,43 @@
       return div;
     }
 
-    const tools = [{
-      function_declarations: [
-        {
+    const tools = [
+      {
+        type: "function",
+        function: {
           name: "get_page_info",
-          description: "Get Facebook page info, published posts count, and scheduled posts list with times.",
-          parameters: { type: "OBJECT", properties: {} }
-        },
-        {
+          description: "Get Facebook page published posts count and scheduled posts list with times.",
+          parameters: { type: "object", properties: {} }
+        }
+      },
+      {
+        type: "function",
+        function: {
           name: "publish_post",
           description: "Publish a post immediately to the Facebook page (uses attached image if available).",
           parameters: {
-            type: "OBJECT",
-            properties: { message: { type: "STRING" } },
+            type: "object",
+            properties: { message: { type: "string" } },
             required: ["message"]
           }
-        },
-        {
+        }
+      },
+      {
+        type: "function",
+        function: {
           name: "schedule_post",
           description: "Schedule a post on the Facebook page at future Unix timestamp in seconds (uses attached image if available).",
           parameters: {
-            type: "OBJECT",
+            type: "object",
             properties: {
-              message: { type: "STRING" },
-              scheduled_unix_time: { type: "INTEGER" }
+              message: { type: "string" },
+              scheduled_unix_time: { type: "integer" }
             },
             required: ["message", "scheduled_unix_time"]
           }
         }
-      ]
-    }];
+      }
+    ];
 
     async function runFbTool(name, args) {
       const v = DEFAULTS.graphVersion;
@@ -227,24 +235,29 @@
       return data;
     }
 
-    async function callGemini() {
-      const apiKey = gEl.value.trim();
+    async function callOpenAI() {
+      const apiKey = kEl.value.trim();
       const nowDhaka = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Dhaka" });
       const nowUnix = Math.floor(Date.now() / 1000);
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            system_instruction: {
-              parts: [{ text: `Asia/Dhaka now: ${nowDhaka} (unix: ${nowUnix}). Always use tools for Facebook page data, publishing, and scheduling. Reply in Bengali.` }]
+
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model: DEFAULTS.model,
+          messages: [
+            {
+              role: "system",
+              content: `Asia/Dhaka now: ${nowDhaka} (unix: ${nowUnix}). Always use tools for Facebook page data, publishing, and scheduling. Reply in Bengali.`
             },
-            contents: history,
-            tools
-          })
-        }
-      );
+            ...messages
+          ],
+          tools
+        })
+      });
       return await res.json();
     }
 
@@ -253,12 +266,10 @@
       const text = input.value.trim();
       if (!text && !attachedBase64) return;
 
-      const userParts = [];
-      if (text) userParts.push({ text });
+      const content = [];
+      if (text) content.push({ type: "text", text });
       if (attachedBase64) {
-        const mimeType = attachedBase64.split(";")[0].split(":")[1];
-        const data = attachedBase64.split(",")[1];
-        userParts.push({ inline_data: { mime_type: mimeType, data } });
+        content.push({ type: "image_url", image_url: { url: attachedBase64 } });
       }
 
       addMsg(text, "user", attachedBase64);
@@ -270,27 +281,39 @@
       document.getElementById("preview").style.display = "none";
       if (imgSnapshot) lastFile = imgSnapshot;
 
-      history.push({ role: "user", parts: userParts });
+      messages.push({ role: "user", content });
       const loading = addMsg("...", "ai");
 
       try {
         for (let i = 0; i < 5; i++) {
-          const data = await callGemini();
+          const data = await callOpenAI();
           if (data.error) {
             loading.textContent = "Error: " + data.error.message;
             return;
           }
-          const parts = data.candidates?.[0]?.content?.parts || [];
-          history.push({ role: "model", parts });
 
-          const fn = parts.find(p => p.functionCall)?.functionCall;
-          if (!fn) {
-            loading.textContent = parts.map(p => p.text || "").join("").trim() || "ওকে";
+          const msg = data.choices?.[0]?.message;
+          if (!msg) {
+            loading.textContent = "No response";
             return;
           }
 
-          const result = await runFbTool(fn.name, fn.args || {});
-          history.push({ role: "user", parts: [{ functionResponse: { name: fn.name, response: result } }] });
+          messages.push(msg);
+
+          if (!msg.tool_calls || msg.tool_calls.length === 0) {
+            loading.textContent = msg.content || "ওকে";
+            return;
+          }
+
+          for (const tc of msg.tool_calls) {
+            const args = JSON.parse(tc.function.arguments || "{}");
+            const result = await runFbTool(tc.function.name, args);
+            messages.push({
+              role: "tool",
+              tool_call_id: tc.id,
+              content: JSON.stringify(result)
+            });
+          }
         }
       } catch (err) {
         loading.textContent = "Error: " + err.message;
